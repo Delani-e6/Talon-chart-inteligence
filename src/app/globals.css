@@ -1,0 +1,734 @@
+@import "tailwindcss";
+
+/* ---------------------------------------------------------------------------
+   TALON typography system — Plus Jakarta Sans (UI) + JetBrains Mono (numbers).
+   Font files are loaded by next/font/google in src/app/layout.tsx which exposes
+   --font-jakarta and --font-jbmono on <html>. Mapped into Tailwind's theme here.
+--------------------------------------------------------------------------- */
+@theme inline {
+  --font-sans: var(--font-jakarta), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: var(--font-jakarta), var(--font-sans), sans-serif;
+  --font-mono: var(--font-jbmono), ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+}
+
+:root {
+  --hud-base: #0a0d12;
+  --hud-panel-a: #10151c;
+  --hud-panel-b: #0a0d12;
+  --par-x: 0;
+  --par-y: 0;
+}
+
+html {
+  scroll-behavior: smooth;
+  color-scheme: dark;
+}
+
+body {
+  background: transparent;
+  /* Liquid transparent: the ambient 3D engine shows through every glass panel. */
+  color: #d1d9e2;
+  font-family: var(--font-sans);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: rgba(0, 240, 255, 0.28);
+  color: #ffffff;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
+}
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); border-radius: 99px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(0, 240, 255, 0.4); }
+
+/* ---------------------------------------------------------------------------
+   Institutional numeric typography
+   Every monospaced readout (prices, PnL, R multiples, confidence, timestamps)
+   uses lining tabular figures so streaming ticks never shift layout.
+--------------------------------------------------------------------------- */
+.font-mono,
+[class*="font-mono"],
+kbd,
+code,
+pre {
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1, "zero" 0;
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+}
+
+/* Large display prices & hero headings: tight optical tracking */
+.display-tight { letter-spacing: -0.03em; line-height: 1.02; }
+.price-hero { letter-spacing: -0.025em; font-variant-numeric: tabular-nums lining-nums; }
+
+/* Micro-badges / section eyebrows */
+.micro-label {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+/* Verdict summaries & research notes: comfortable reading rhythm */
+.verdict-text { line-height: 1.55; letter-spacing: -0.003em; }
+.verdict-text p + p { margin-top: 0.55em; }
+
+/* ---------------------------------------------------------------------------
+   Surfaces
+--------------------------------------------------------------------------- */
+/* Ambient 3D depth field — restrained institutional parallax grid */
+.cyber-canvas-bg {
+  position: relative;
+  isolation: isolate;
+  /* Transparent-enough canvas so the ambient 3D engine + liquid glass reveal read together */
+  background-color: #05070a;
+  background-image:
+    radial-gradient(ellipse 90% 60% at 50% -12%, rgba(14, 165, 233, 0.07), transparent 70%),
+    radial-gradient(ellipse 60% 50% at 88% 110%, rgba(46, 230, 168, 0.04), transparent 70%);
+}
+
+/* ---------------------------------------------------------------------------
+   Liquid glass surfaces
+   Translucent, blurred, organically rounded panels that let the ambient 3D
+   engine and parallax field breathe through the whole interface.
+--------------------------------------------------------------------------- */
+.glass {
+  position: relative;
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.03) 42%, rgba(255, 255, 255, 0.065) 100%),
+    rgba(11, 17, 24, 0.42);
+  backdrop-filter: blur(22px) saturate(175%);
+  -webkit-backdrop-filter: blur(22px) saturate(175%);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 20px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.05),
+    inset 0 0 26px rgba(255, 255, 255, 0.03),
+    0 14px 36px -12px rgba(0, 0, 0, 0.55);
+}
+.glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    112deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.1) 34%,
+    transparent 46%,
+    transparent 64%,
+    rgba(255, 255, 255, 0.06) 78%,
+    transparent 92%
+  );
+  opacity: 0.55;
+  mix-blend-mode: screen;
+  /* Static sheen: the infinite variant composited a full-screen animated layer
+     per glass panel. Motion returns only while a tilt card is actively tracked. */
+}
+.tilt-card[data-tilting="true"] .glass::before,
+.glass.tilt-card[data-tilting="true"]::before {
+  animation: liquid-sheen 2.4s ease-in-out infinite;
+}
+@keyframes liquid-sheen {
+  0%   { transform: translate3d(-6%, 0, 0); }
+  50%  { transform: translate3d(6%, 0, 0); }
+  100% { transform: translate3d(-6%, 0, 0); }
+}
+
+/* Subtler variant for inner tiles, chips, table rows */
+.glass-soft {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.028));
+  backdrop-filter: blur(14px) saturate(155%);
+  -webkit-backdrop-filter: blur(14px) saturate(155%);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.11);
+}
+
+/* Thin chrome bars (header, ticker, toolbars, footers) */
+.glass-chrome {
+  background: linear-gradient(180deg, rgba(12, 18, 25, 0.62) 0%, rgba(10, 15, 21, 0.42) 100%);
+  backdrop-filter: blur(20px) saturate(185%);
+  -webkit-backdrop-filter: blur(20px) saturate(185%);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+/* Chart frames stay dark-ish so candles remain razor-sharp against glass chrome */
+.chart-dark {
+  background: linear-gradient(180deg, rgba(5, 9, 13, 0.94) 0%, rgba(4, 8, 12, 0.84) 100%);
+  backdrop-filter: blur(10px) saturate(140%);
+  -webkit-backdrop-filter: blur(10px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 18px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 12px 32px -12px rgba(0, 0, 0, 0.55);
+}
+
+/* Organic liquid radius sweep */
+.glass { border-radius: 22px; }
+
+.ambient-field {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  perspective: 900px;
+  perspective-origin: 50% 38%;
+  contain: strict;
+}
+
+.ambient-grid {
+  position: absolute;
+  inset: -18%;
+  background-image:
+    linear-gradient(rgba(0, 240, 255, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 240, 255, 0.055) 1px, transparent 1px);
+  background-size: 62px 62px;
+  -webkit-mask-image: radial-gradient(ellipse 62% 55% at 50% 34%, #000 10%, transparent 78%);
+  mask-image: radial-gradient(ellipse 62% 55% at 50% 34%, #000 10%, transparent 78%);
+  transform: translate3d(calc(var(--par-x) * 16px), calc(var(--par-y) * 12px), 0) rotateX(58deg) translateZ(-120px);
+  transition: transform 420ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+.ambient-grid-fine {
+  position: absolute;
+  inset: -22%;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.028) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
+  background-size: 23px 23px;
+  -webkit-mask-image: radial-gradient(ellipse 46% 42% at 50% 30%, #000 0%, transparent 70%);
+  mask-image: radial-gradient(ellipse 46% 42% at 50% 30%, #000 0%, transparent 70%);
+  transform: translate3d(calc(var(--par-x) * -26px), calc(var(--par-y) * -18px), 0) rotateX(62deg) translateZ(-40px);
+  transition: transform 520ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+.ambient-glow {
+  position: absolute;
+  left: 50%;
+  top: -18%;
+  width: 70vw;
+  height: 52vh;
+  border-radius: 999px;
+  background: radial-gradient(closest-side, rgba(0, 240, 255, 0.075), transparent 72%);
+  filter: blur(12px);
+  transform: translate3d(calc(-50% + var(--par-x) * 34px), calc(var(--par-y) * 20px), 0);
+  transition: transform 560ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+/* ---------------------------------------------------------------------------
+   Ambient 3D Engine Background
+   Full-viewport recessed wireframe/node core. Never interactive, never over text.
+--------------------------------------------------------------------------- */
+.ambient-engine {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  contain: strict;
+  opacity: 0.2;
+  transform: translate3d(calc(var(--par-x, 0) * 16px), calc(var(--par-y, 0) * 12px), 0);
+  transition: opacity 320ms ease-out;
+  will-change: transform, opacity;
+}
+.ambient-engine canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ambient-engine-vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 62% 58% at 50% 42%, transparent 0%, rgba(6, 8, 11, 0.28) 58%, rgba(6, 8, 11, 0.86) 100%),
+    linear-gradient(180deg, rgba(6, 8, 11, 0.42) 0%, transparent 22%, transparent 78%, rgba(6, 8, 11, 0.52) 100%);
+}
+.ambient-engine--off {
+  display: none;
+}
+
+/* ---------------------------------------------------------------------------
+   Institutional spacing rhythm
+   20–24px outer gutters, consistent card gaps, shared numeric baseline.
+--------------------------------------------------------------------------- */
+.hud-gutter { padding-left: 24px; padding-right: 24px; }
+.hud-gap { gap: 20px; }
+.tnum-lining { font-variant-numeric: tabular-nums lining-nums; }
+.stat-baseline { display: flex; align-items: baseline; }
+
+/* Long virtualized lists skip offscreen rendering entirely. Apply to
+   scroll-container children (scan rows, audit log, journal tables, chat). */
+.cv-list > * {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 220px;
+}
+
+/* Backdrop blur is the single most expensive paint on this page. On small
+   GPUs halve it; where unsupported, fall back to a solid translucent fill. */
+@media (max-width: 767px) {
+  .glass, .hud-panel, .hud-panel-elevated, .hud-panel-accent, .tilt-card {
+    backdrop-filter: blur(10px) saturate(150%);
+    -webkit-backdrop-filter: blur(10px) saturate(150%);
+  }
+  .glass-chrome, .hud-bar, .hud-seg, .hud-status, .hud-voice, .hud-select {
+    backdrop-filter: blur(10px) saturate(150%);
+    -webkit-backdrop-filter: blur(10px) saturate(150%);
+  }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass, .hud-panel, .hud-panel-elevated, .hud-panel-accent, .tilt-card,
+  .glass-chrome, .hud-bar, .chart-dark {
+    background: rgba(10, 15, 21, 0.96);
+  }
+  .glass-soft {
+    background: rgba(255, 255, 255, 0.05);
+  }
+}
+
+@media (max-width: 640px) {
+  .hud-gutter { padding-left: 14px; padding-right: 14px; }
+  .hud-gap { gap: 12px; }
+}
+
+.hud-panel {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.025) 45%, rgba(255, 255, 255, 0.06)), rgba(11, 17, 24, 0.38);
+  backdrop-filter: blur(22px) saturate(175%);
+  -webkit-backdrop-filter: blur(22px) saturate(175%);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 22px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 14px 36px -12px rgba(0, 0, 0, 0.55);
+}
+
+.hud-panel-elevated {
+  background: linear-gradient(145deg, rgba(0, 240, 255, 0.1), rgba(255, 255, 255, 0.028) 45%, rgba(0, 240, 255, 0.06)), rgba(11, 17, 24, 0.42);
+  backdrop-filter: blur(24px) saturate(185%);
+  -webkit-backdrop-filter: blur(24px) saturate(185%);
+  border: 1px solid rgba(0, 240, 255, 0.22);
+  border-radius: 22px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 18px 44px -14px rgba(0, 0, 0, 0.6), 0 0 26px -8px rgba(0, 240, 255, 0.12);
+}
+
+.hud-panel-accent {
+  background: linear-gradient(145deg, rgba(56, 189, 248, 0.1), rgba(255, 255, 255, 0.025) 45%, rgba(56, 189, 248, 0.05)), rgba(11, 17, 24, 0.4);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  border-radius: 22px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 14px 36px -12px rgba(0, 0, 0, 0.55);
+}
+
+.hud-transition { transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), opacity 180ms ease-out, border-color 180ms ease-out, background-color 180ms ease-out, box-shadow 180ms ease-out; }
+
+/* ---------------------------------------------------------------------------
+   3D spatial layer — perspective scenes, tilt cards, specular sheen, Z lift
+--------------------------------------------------------------------------- */
+.scene-3d {
+  perspective: 1200px;
+  perspective-origin: 50% 12%;
+}
+
+.preserve-3d { transform-style: preserve-3d; }
+
+.tilt-card {
+  position: relative;
+  transform-style: preserve-3d;
+  transform: perspective(1000px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)) translateZ(var(--lift, 0px));
+  transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 260ms ease, border-color 260ms ease;
+  /* No permanent will-change: layers are promoted only while actively tilting. */
+}
+.tilt-card[data-tilting="true"] {
+  will-change: transform;
+}
+
+.tilt-card[data-tilting="true"] {
+  transition: transform 70ms linear, box-shadow 200ms ease, border-color 200ms ease;
+  box-shadow:
+    0 18px 44px -18px rgba(0, 0, 0, 0.85),
+    0 0 0 1px rgba(0, 240, 255, 0.16),
+    0 0 26px -10px rgba(0, 240, 255, 0.22);
+}
+
+.tilt-sheen {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+  background: radial-gradient(
+    260px circle at var(--sheen-x, 50%) var(--sheen-y, 50%),
+    rgba(255, 255, 255, 0.11),
+    rgba(0, 240, 255, 0.05) 34%,
+    transparent 64%
+  );
+  mix-blend-mode: screen;
+}
+
+.tilt-card:hover .tilt-sheen,
+.tilt-card[data-tilting="true"] .tilt-sheen { opacity: 1; }
+
+/* Hairline rim light that tracks the pointer */
+.tilt-rim {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+  background: radial-gradient(
+    340px circle at var(--sheen-x, 50%) var(--sheen-y, 50%),
+    transparent 58%,
+    rgba(0, 240, 255, 0.36) 100%
+  );
+  -webkit-mask-image: linear-gradient(#000, #000);
+  mask-image: linear-gradient(#000, #000);
+  -webkit-mask-clip: border-box;
+  mask-clip: border-box;
+  padding: 1px;
+}
+
+.tilt-card:hover .tilt-rim,
+.tilt-card[data-tilting="true"] .tilt-rim { opacity: 1; }
+
+/* Subtle Z-axis depth for floating controls (children of preserve-3d parents) */
+.z-lift-1 { transform: translateZ(10px); }
+.z-lift-2 { transform: translateZ(18px); }
+.z-lift-3 { transform: translateZ(26px); }
+
+/* Keep the candlestick canvas absolutely flat — never tilt or transform it */
+.chart-flat,
+.chart-flat canvas { transform: none !important; transform-style: flat; }
+
+/* ---------------------------------------------------------------------------
+   Motion — view transitions, tick pulses, pipeline cards
+--------------------------------------------------------------------------- */
+@keyframes view-depth-in {
+  from { opacity: 0; transform: translate3d(0, 6px, -20px); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+.view-3d {
+  animation: view-depth-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  transform-style: preserve-3d;
+}
+
+@keyframes tick-pop {
+  0% { box-shadow: 0 0 0 0 rgba(0, 240, 255, 0.42), inset 0 0 0 1px rgba(0, 240, 255, 0.5); transform: translateZ(0); }
+  35% { transform: translateZ(7px); }
+  100% { box-shadow: 0 0 0 8px rgba(0, 240, 255, 0), inset 0 0 0 1px rgba(0, 240, 255, 0); transform: translateZ(0); }
+}
+.tick-pulse { animation: tick-pop 560ms cubic-bezier(0.16, 1, 0.3, 1); }
+
+@keyframes value-pop {
+  0% { opacity: 0.55; transform: translateY(1px) scale(0.985); }
+  100% { opacity: 1; transform: none; }
+}
+.value-pop { animation: value-pop 260ms cubic-bezier(0.16, 1, 0.3, 1); }
+
+.pipeline-card {
+  transform-style: preserve-3d;
+  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1), border-color 220ms ease, box-shadow 220ms ease, opacity 220ms ease;
+  animation: card-status-flip 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes card-status-flip {
+  from { opacity: 0; transform: perspective(900px) rotateX(-7deg) translateZ(-18px); }
+  to { opacity: 1; transform: perspective(900px) rotateX(0deg) translateZ(0); }
+}
+@keyframes card-status-slide {
+  from { opacity: 0; transform: perspective(900px) translate3d(14px, 0, -16px); }
+  to { opacity: 1; transform: perspective(900px) translate3d(0, 0, 0); }
+}
+.pipeline-card[data-status="proposed"] { animation-name: card-status-slide; }
+.pipeline-card[data-status="backtested"] { animation-name: card-status-flip; }
+.pipeline-card[data-status="approved"] { animation-name: card-status-flip; }
+.pipeline-card[data-status="active"] { animation-name: card-status-flip; }
+.pipeline-card[data-status="rejected"] { animation-name: card-status-slide; }
+
+/* ---------------------------------------------------------------------------
+   TALON Voice 3D orb rings
+--------------------------------------------------------------------------- */
+@keyframes orb-spin-a { from { transform: rotateX(70deg) rotateZ(0deg); } to { transform: rotateX(70deg) rotateZ(360deg); } }
+@keyframes orb-spin-b { from { transform: rotateY(68deg) rotateZ(0deg); } to { transform: rotateY(68deg) rotateZ(360deg); } }
+@keyframes orb-spin-c { from { transform: rotateX(28deg) rotateY(46deg) rotateZ(0deg); } to { transform: rotateX(28deg) rotateY(46deg) rotateZ(-360deg); } }
+
+.orb-scene { perspective: 420px; transform-style: preserve-3d; }
+.orb-core { transform-style: preserve-3d; transform: translateZ(0); }
+.orb-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1px solid currentColor;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+.orb-ring-a { animation: orb-spin-a 7s linear infinite; opacity: 0.75; }
+.orb-ring-b { animation: orb-spin-b 9.5s linear infinite; opacity: 0.55; }
+.orb-ring-c { animation: orb-spin-c 12s linear infinite; opacity: 0.4; }
+
+.orb-scene[data-phase="listening"] .orb-ring-a { animation-duration: 2.6s; }
+.orb-scene[data-phase="listening"] .orb-ring-b { animation-duration: 3.4s; }
+.orb-scene[data-phase="listening"] .orb-ring-c { animation-duration: 4.4s; }
+.orb-scene[data-phase="thinking"] .orb-ring-a { animation-duration: 3.6s; }
+.orb-scene[data-phase="thinking"] .orb-ring-b { animation-duration: 4.8s; }
+.orb-scene[data-phase="speaking"] .orb-ring-a { animation-duration: 1.9s; }
+.orb-scene[data-phase="speaking"] .orb-ring-b { animation-duration: 2.5s; }
+.orb-scene[data-phase="speaking"] .orb-ring-c { animation-duration: 3.2s; }
+
+@keyframes orb-breathe {
+  0%, 100% { transform: scale(1); opacity: 0.9; }
+  50% { transform: scale(1.06); opacity: 1; }
+}
+.orb-breathe { animation: orb-breathe 3.4s ease-in-out infinite; }
+
+/* ---------------------------------------------------------------------------
+   Legacy HUD motion (preserved)
+--------------------------------------------------------------------------- */
+@keyframes tape { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.tape-track { animation: tape 48s linear infinite; }
+.tape-track:hover { animation-play-state: paused; }
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(46, 230, 168, 0.6); }
+  50% { opacity: 0.6; box-shadow: 0 0 0 4px rgba(46, 230, 168, 0); }
+}
+.live-dot { animation: pulse-dot 1.7s ease-in-out infinite; }
+
+@keyframes pulse-cyan {
+  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(0, 240, 255, 0.65); }
+  50% { opacity: 0.6; box-shadow: 0 0 0 5px rgba(0, 240, 255, 0); }
+}
+.cyan-dot { animation: pulse-cyan 1.8s ease-in-out infinite; }
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.rise { animation: rise 0.2s cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+@keyframes blink { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+.thinking span { animation: blink 1s infinite; }
+.thinking span:nth-child(2) { animation-delay: 0.15s; }
+.thinking span:nth-child(3) { animation-delay: 0.3s; }
+
+/* Sliders */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 99px;
+  background: #18222f;
+  outline: none;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #00f0ff;
+  border: 2px solid #06080b;
+  cursor: pointer;
+  box-shadow: 0 0 10px rgba(0, 240, 255, 0.5);
+  transition: transform 120ms ease;
+}
+input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.15); }
+input[type="range"]::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #00f0ff;
+  border: 2px solid #06080b;
+  cursor: pointer;
+  box-shadow: 0 0 10px rgba(0, 240, 255, 0.5);
+}
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* Voice Assistant Animations (preserved) */
+@keyframes voice-ring {
+  0% { transform: scale(1); opacity: 0.7; }
+  100% { transform: scale(1.65); opacity: 0; }
+}
+.voice-ring { animation: voice-ring 1.6s cubic-bezier(0.16, 1, 0.3, 1) infinite; }
+.voice-ring-delay { animation: voice-ring 1.6s cubic-bezier(0.16, 1, 0.3, 1) 0.55s infinite; }
+
+@keyframes voice-breathe {
+  0%, 100% {
+    box-shadow: 0 0 0 1px rgba(0, 240, 255, 0.25), 0 12px 32px rgba(0, 0, 0, 0.7), 0 0 20px rgba(0, 240, 255, 0.12);
+  }
+  50% {
+    box-shadow: 0 0 0 1px rgba(0, 240, 255, 0.45), 0 14px 40px rgba(0, 0, 0, 0.75), 0 0 28px rgba(0, 240, 255, 0.22);
+  }
+}
+.voice-breathe { animation: voice-breathe 3s ease-in-out infinite; }
+
+@keyframes voice-eq {
+  0%, 100% { transform: scaleY(0.24); }
+  50% { transform: scaleY(1); }
+}
+.voice-eq { transform-origin: center; animation: voice-eq 0.75s ease-in-out infinite; }
+
+@keyframes voice-pop {
+  from { opacity: 0; transform: translateY(8px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.voice-pop { animation: voice-pop 0.2s cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+.no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* ---------------------------------------------------------------------------
+   Accessibility: reduced motion disables 3D tilt, parallax and auto-rotation
+--------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .tape-track { animation: none; }
+  .tilt-card {
+    transform: none !important;
+    transition: none !important;
+  }
+  .tilt-sheen, .tilt-rim { display: none; }
+  .ambient-grid, .ambient-grid-fine, .ambient-glow { transform: none !important; transition: none !important; }
+  .orb-ring, .orb-breathe, .voice-breathe { animation: none !important; }
+  .view-3d { animation: none; }
+  .tick-pulse { animation: none; }
+  .pipeline-card { animation: none; }
+}
+
+/* Touch / small viewports: no cursor tilt, and the ambient engine is disabled entirely. */
+@media (hover: none), (pointer: coarse), (max-width: 767px) {
+  .tilt-card { transform: none !important; }
+  .tilt-sheen, .tilt-rim { display: none; }
+  .ambient-engine { display: none !important; }
+  .hud-gutter { padding-left: 14px; padding-right: 14px; }
+  .hud-gap { gap: 12px; }
+}
+
+/* Reduced motion: freeze the ambient engine to a single static frame and stop parallax. */
+@media (prefers-reduced-motion: reduce) {
+  .ambient-engine {
+    transform: none !important;
+    transition: none !important;
+    opacity: 0.12 !important;
+  }
+  .ambient-engine canvas {
+    animation: none !important;
+    transform: none !important;
+  }
+  .hud-gap { gap: 12px; }
+}
+
+/* ---------------------------------------------------------------------------
+   Liquid-transparent chrome: navbar, ticker, segmented controls, badges
+--------------------------------------------------------------------------- */
+.hud-bar {
+  background: linear-gradient(180deg, rgba(12, 18, 25, 0.55) 0%, rgba(10, 15, 21, 0.34) 100%);
+  backdrop-filter: blur(22px) saturate(185%);
+  -webkit-backdrop-filter: blur(22px) saturate(185%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.11);
+}
+.hud-logo {
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(143, 240, 255, 0.92), rgba(61, 213, 240, 0.78));
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 0 0 1px rgba(98, 230, 255, 0.35), 0 0 18px rgba(98, 230, 255, 0.28);
+}
+.hud-seg {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.028));
+  backdrop-filter: blur(18px) saturate(175%);
+  -webkit-backdrop-filter: blur(18px) saturate(175%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+.hud-seg > button {
+  background: transparent;
+}
+.hud-seg > button.is-on {
+  background: linear-gradient(135deg, rgba(98, 230, 255, 0.95), rgba(61, 213, 240, 0.8));
+}
+.hud-select {
+  background-color: rgba(10, 15, 21, 0.55);
+  backdrop-filter: blur(18px) saturate(175%);
+  -webkit-backdrop-filter: blur(18px) saturate(175%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.hud-status {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.025));
+  backdrop-filter: blur(16px) saturate(175%);
+  -webkit-backdrop-filter: blur(16px) saturate(175%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.hud-status.is-live {
+  background: linear-gradient(135deg, rgba(98, 230, 255, 0.14), rgba(98, 230, 255, 0.05));
+}
+.hud-status.is-sim {
+  background: linear-gradient(135deg, rgba(251, 191, 36, 0.12), rgba(251, 191, 36, 0.04));
+}
+.hud-voice {
+  background: linear-gradient(135deg, rgba(98, 230, 255, 0.14), rgba(98, 230, 255, 0.05));
+  backdrop-filter: blur(18px) saturate(175%);
+  -webkit-backdrop-filter: blur(18px) saturate(175%);
+  border: 1px solid rgba(98, 230, 255, 0.35);
+}
+.hud-voice:hover {
+  background: linear-gradient(135deg, rgba(98, 230, 255, 0.24), rgba(98, 230, 255, 0.1));
+}
+
+/* Liquid tilt cards: transparent glass with a flowing specular sheen */
+.tilt-card {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.085), rgba(255, 255, 255, 0.028) 45%, rgba(255, 255, 255, 0.065)), rgba(11, 17, 24, 0.36);
+  backdrop-filter: blur(20px) saturate(175%);
+  -webkit-backdrop-filter: blur(20px) saturate(175%);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 18px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 12px 30px -12px rgba(0, 0, 0, 0.5);
+}
+
+/* Voice orb panel + chat bubbles get a liquid glass wash */
+.voice-breathe {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.03) 45%, rgba(255, 255, 255, 0.07)), rgba(11, 17, 24, 0.4);
+  backdrop-filter: blur(22px) saturate(185%);
+  -webkit-backdrop-filter: blur(22px) saturate(185%);
+}
+
+/* View transitions stay crisp (no permanent compositor layer; animates once on mount) */
+.view-3d {
+  will-change: auto;
+}
+
+/* Tables / rows: liquid separators instead of opaque backgrounds */
+.glass, .glass-soft, .glass-chrome, .chart-dark {
+  transition: background 220ms cubic-bezier(0.16, 1, 0.3, 1), border-color 220ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Reduced motion: freeze liquid sheen and parallax */
+@media (prefers-reduced-motion: reduce) {
+  .glass::before { animation: none !important; }
+}
