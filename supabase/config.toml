@@ -1,0 +1,4 @@
+fn_flags = ["--no-check"]
+
+[functions.sql-executor]
+verify_jwt = false
