@@ -1,7 +1,5 @@
 import { NextResponse } from "next/server";
-import { db } from "@/db";
-import { trades } from "@/db/schema";
-import { desc, eq } from "drizzle-orm";
+import { queryOne, queryRows } from "@/lib/sql";
 import { roundTripCostRate } from "@/lib/engine";
 import { getAgentConfig } from "@/lib/agents/db";
 import { evaluateRiskGuard } from "@/lib/agents/risk";
@@ -10,9 +8,31 @@ import { instrument } from "@/lib/engine";
 
 export const dynamic = "force-dynamic";
 
+type TradeRow = {
+  id: number; symbol: string; side: string; timeframe: string; entry: number; stop: number; target: number;
+  quantity: number; risk_amount: number; status: string; exit_price: number | null; pnl: number | null;
+  r_multiple: number | null; confidence: number; grade: string; thesis: string; notes: string;
+  created_at: string; closed_at: string | null;
+};
+
+function toTrade(r: TradeRow) {
+  return {
+    id: r.id, symbol: r.symbol, side: r.side, timeframe: r.timeframe, entry: r.entry, stop: r.stop,
+    target: r.target, quantity: r.quantity, riskAmount: r.risk_amount, status: r.status,
+    exitPrice: r.exit_price, pnl: r.pnl, rMultiple: r.r_multiple, confidence: r.confidence,
+    grade: r.grade, thesis: r.thesis, notes: r.notes, createdAt: r.created_at, closedAt: r.closed_at,
+  };
+}
+
 export async function GET() {
-  const rows = await db.select().from(trades).orderBy(desc(trades.id)).limit(200);
-  return NextResponse.json({ trades: rows });
+  try {
+    const rows = await queryRows<TradeRow>(
+      `SELECT * FROM trades ORDER BY id DESC LIMIT 200`,
+    );
+    return NextResponse.json({ trades: rows.map(toTrade) });
+  } catch (e) {
+    return NextResponse.json({ trades: [], error: e instanceof Error ? e.message : "db unavailable" });
+  }
 }
 
 export async function POST(req: Request) {
@@ -42,38 +62,52 @@ export async function POST(req: Request) {
       console.warn("[agents] risk guard unavailable for trade gate:", err instanceof Error ? err.message : err);
     }
   }
-  const [row] = await db.insert(trades).values({
-    symbol: String(b.symbol), side: b.side === "SHORT" ? "SHORT" : "LONG",
-    timeframe: String(b.timeframe ?? "5m"), entry, stop, target,
-    quantity: Number(b.quantity) || 0, riskAmount: Number(b.riskAmount) || 0,
-    status: nextStatus,
-    confidence: Math.round(Number(b.confidence) || 0), grade: String(b.grade ?? "—"),
-    thesis: String(b.thesis ?? "").slice(0, 900), notes: String(b.notes ?? "").slice(0, 900),
-  }).returning();
-  return NextResponse.json({ trade: row }, { status: 201 });
+  const row = await queryOne<TradeRow>(
+    `INSERT INTO trades (symbol, side, timeframe, entry, stop, target, quantity, risk_amount, status, confidence, grade, thesis, notes)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+     RETURNING *`,
+    [
+      String(b.symbol),
+      b.side === "SHORT" ? "SHORT" : "LONG",
+      String(b.timeframe ?? "5m"),
+      entry, stop, target,
+      Number(b.quantity) || 0,
+      Number(b.riskAmount) || 0,
+      nextStatus,
+      Math.round(Number(b.confidence) || 0),
+      String(b.grade ?? "—"),
+      String(b.thesis ?? "").slice(0, 900),
+      String(b.notes ?? "").slice(0, 900),
+    ],
+  );
+  if (!row) return NextResponse.json({ error: "Could not save the trade." }, { status: 500 });
+  return NextResponse.json({ trade: toTrade(row) }, { status: 201 });
 }
 
 export async function PATCH(req: Request) {
   const b = await req.json().catch(() => ({}));
   const id = Number(b.id);
-  const [t] = await db.select().from(trades).where(eq(trades.id, id));
+  const t = await queryOne<TradeRow>(`SELECT * FROM trades WHERE id = $1`, [id]);
   if (!t) return NextResponse.json({ error: "Trade not found" }, { status: 404 });
   if (b.action === "activate") {
     try {
       const config = await getAgentConfig();
-      const guard = await evaluateRiskGuard(config, { intent: "open_trade", symbol: t.symbol, riskAmount: t.riskAmount, actor: "human" });
+      const guard = await evaluateRiskGuard(config, { intent: "open_trade", symbol: t.symbol, riskAmount: t.risk_amount, actor: "human" });
       if (guard.decision === "veto") {
         return NextResponse.json({ error: `Risk guard veto: ${guard.reasons.join("; ")}`, risk: guard }, { status: 409 });
       }
     } catch (err) {
       console.warn("[agents] risk guard unavailable for trade activation:", err instanceof Error ? err.message : err);
     }
-    const [row] = await db.update(trades).set({ status: "OPEN" }).where(eq(trades.id, id)).returning();
-    return NextResponse.json({ trade: row });
+    const row = await queryOne<TradeRow>(`UPDATE trades SET status = 'OPEN' WHERE id = $1 RETURNING *`, [id]);
+    return NextResponse.json({ trade: row ? toTrade(row) : toTrade({ ...t, status: "OPEN" }) });
   }
   if (b.action === "notes") {
-    const [row] = await db.update(trades).set({ notes: String(b.notes ?? "").slice(0, 900) }).where(eq(trades.id, id)).returning();
-    return NextResponse.json({ trade: row });
+    const row = await queryOne<TradeRow>(
+      `UPDATE trades SET notes = $2 WHERE id = $1 RETURNING *`,
+      [id, String(b.notes ?? "").slice(0, 900)],
+    );
+    return NextResponse.json({ trade: row ? toTrade(row) : toTrade(t) });
   }
   const exitPrice = Number(b.exitPrice);
   if (!isFinite(exitPrice) || exitPrice <= 0) return NextResponse.json({ error: "Enter a valid exit price." }, { status: 400 });
@@ -83,9 +117,12 @@ export async function PATCH(req: Request) {
   const pnl = (exitPrice - t.entry) * dir * t.quantity - fees;
   const rMultiple = risk ? ((exitPrice - t.entry) * dir) / risk : 0;
   const closedAt = new Date();
-  const [row] = await db.update(trades)
-    .set({ status: "CLOSED", exitPrice, pnl, rMultiple, closedAt, notes: b.notes !== undefined ? String(b.notes).slice(0, 900) : t.notes })
-    .where(eq(trades.id, id)).returning();
+  const notes = b.notes !== undefined ? String(b.notes).slice(0, 900) : t.notes;
+  const row = await queryOne<TradeRow>(
+    `UPDATE trades SET status = 'CLOSED', exit_price = $2, pnl = $3, r_multiple = $4, closed_at = $5, notes = $6
+     WHERE id = $1 RETURNING *`,
+    [id, exitPrice, pnl, rMultiple, closedAt.toISOString(), notes],
+  );
 
   // Queue post-mortem reflection after every loss or premature/manual exit.
   // This is async + deduped, and cannot alter this close, any order, or Risk Guard.
@@ -126,11 +163,11 @@ export async function PATCH(req: Request) {
       },
     }).catch((err) => console.warn("[learning] trade reflection enqueue failed:", err instanceof Error ? err.message : err));
   }
-  return NextResponse.json({ trade: row });
+  return NextResponse.json({ trade: row ? toTrade(row) : toTrade(t) });
 }
 
 export async function DELETE(req: Request) {
   const id = Number(new URL(req.url).searchParams.get("id"));
-  await db.delete(trades).where(eq(trades.id, id));
+  await queryRows(`DELETE FROM trades WHERE id = $1`, [id]);
   return NextResponse.json({ ok: true });
 }

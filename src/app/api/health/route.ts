@@ -1,15 +1,14 @@
-import { db } from "@/db";
-import { sql } from "drizzle-orm";
-import { ensureBackgroundWorker } from "@/lib/agents/runtime";
+import { execute } from "@/lib/sql";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    await db.execute(sql`select 1`);
+    await execute(`select 1`);
     // The health probe is the platform's boot signal: start the autonomous agent
     // worker here so the queue drains without any open browser tab.
     try {
+      const { ensureBackgroundWorker } = await import("@/lib/agents/runtime");
       ensureBackgroundWorker();
     } catch {
       /* worker boot must never fail the health check */

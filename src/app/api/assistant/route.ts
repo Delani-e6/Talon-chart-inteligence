@@ -1,7 +1,5 @@
 import { NextResponse } from "next/server";
-import { desc, eq } from "drizzle-orm";
-import { db } from "@/db";
-import { alerts, trades, voiceMessages } from "@/db/schema";
+import { queryOne, queryRows } from "@/lib/sql";
 import { INSTRUMENTS, TIMEFRAMES, analyze, clamp, resolveSymbol, runBacktest } from "@/lib/engine";
 import { getCandles, getMarket, mapLimit } from "@/lib/market";
 import { getAgentStatus, getAgentVoiceBrief } from "@/lib/agents/runtime";
@@ -37,11 +35,16 @@ function activeProvider(): AssistantProvider {
   return "engine";
 }
 
-function serializeRow(r: typeof voiceMessages.$inferSelect): VoiceMessageItem {
+type VoiceMessageRow = {
+  id: number; role: string; text: string; speech: string; source: string;
+  symbol: string; timeframe: string; actions_json: string; created_at: string | Date;
+};
+
+function serializeRow(r: VoiceMessageRow): VoiceMessageItem {
   let actionLabels: string[] = [];
   let citations: CitationSource[] = [];
   try {
-    const parsed = JSON.parse(r.actionsJson);
+    const parsed = JSON.parse(r.actions_json);
     if (Array.isArray(parsed)) {
       actionLabels = parsed.map(String);
     } else if (parsed && typeof parsed === "object") {
@@ -61,7 +64,7 @@ function serializeRow(r: typeof voiceMessages.$inferSelect): VoiceMessageItem {
     timeframe: r.timeframe,
     actionLabels,
     citations: citations.length ? citations : undefined,
-    createdAt: r.createdAt.toISOString(),
+    createdAt: new Date(r.created_at).toISOString(),
   };
 }
 
@@ -143,7 +146,7 @@ async function maybeRefineWithLlm(
 export async function GET() {
   const provider = activeProvider();
   try {
-    const rows = await db.select().from(voiceMessages).orderBy(desc(voiceMessages.id)).limit(40);
+    const rows = await queryRows<VoiceMessageRow>(`SELECT * FROM voice_messages ORDER BY id DESC LIMIT 40`);
     return NextResponse.json({ messages: rows.reverse().map(serializeRow), provider });
   } catch {
     return NextResponse.json({ messages: [], provider });
@@ -259,8 +262,8 @@ export async function POST(req: Request) {
       intent.needsJournal
         ? (async (): Promise<JournalSnapshot> => {
             const [allTrades, activeAlerts] = await Promise.all([
-              db.select().from(trades).orderBy(desc(trades.id)).limit(200),
-              db.select().from(alerts).where(eq(alerts.active, true)).orderBy(desc(alerts.id)).limit(50),
+              queryRows<{ id: number; symbol: string; side: string; entry: number; stop: number; target: number; risk_amount: number; riskAmount?: number; status: string; r_multiple: number | null; rMultiple?: number | null; pnl: number | null }>(`SELECT * FROM trades ORDER BY id DESC LIMIT 200`),
+              queryRows<{ symbol: string; condition: string; price: number; note: string }>(`SELECT * FROM alerts WHERE active = true ORDER BY id DESC LIMIT 50`),
             ]);
             const openRows = allTrades.filter((t) => t.status === "OPEN");
             const open = await Promise.all(
@@ -272,7 +275,7 @@ export async function POST(req: Request) {
                   const risk = Math.abs(t.entry - t.stop);
                   if (mark && risk) rNow = ((mark - t.entry) * (t.side === "LONG" ? 1 : -1)) / risk;
                 } catch { /* leave null */ }
-                return { symbol: t.symbol, side: t.side, entry: t.entry, stop: t.stop, target: t.target, riskAmount: t.riskAmount, rNow };
+                return { symbol: t.symbol, side: t.side, entry: t.entry, stop: t.stop, target: t.target, riskAmount: t.risk_amount, rNow };
               }),
             );
             const closed = allTrades.filter((t) => t.status === "CLOSED");
@@ -280,8 +283,8 @@ export async function POST(req: Request) {
               open,
               plannedCount: allTrades.filter((t) => t.status === "PLANNED").length,
               closedCount: closed.length,
-              wins: closed.filter((t) => (t.rMultiple ?? 0) > 0).length,
-              netR: closed.reduce((acc, t) => acc + (t.rMultiple ?? 0), 0),
+              wins: closed.filter((t) => (t.r_multiple ?? 0) > 0).length,
+              netR: closed.reduce((acc, t) => acc + (t.r_multiple ?? 0), 0),
               netPnl: closed.reduce((acc, t) => acc + (t.pnl ?? 0), 0),
               activeAlerts: activeAlerts.map((x) => ({ symbol: x.symbol, condition: x.condition, price: x.price, note: x.note })),
             };
@@ -460,31 +463,21 @@ export async function POST(req: Request) {
     let assistantMessage: VoiceMessageItem | null = null;
     if (persist) {
       try {
-        const [uRow, aRow] = await db
-          .insert(voiceMessages)
-          .values([
-            {
-              role: "user",
-              text: prompt,
-              speech: "",
-              source,
-              symbol: activeSymbol,
-              timeframe: activeTf,
-              actionsJson: "[]",
-            },
-            {
-              role: "assistant",
-              text: finalText.slice(0, 2000),
-              speech: finalSpeech.slice(0, 2400),
-              source,
-              symbol: targetSymbol,
-              timeframe: targetTf,
-              actionsJson: encodeActionsMeta(resolved.actionLabels, resolved.citations),
-            },
-          ])
-          .returning();
-        userMessage = serializeRow(uRow);
-        assistantMessage = serializeRow(aRow);
+        const inserted = await queryRows<VoiceMessageRow>(
+          `INSERT INTO voice_messages (role, text, speech, source, symbol, timeframe, actions_json)
+           VALUES
+             ('user', $1, '', $2, $3, $4, '[]'),
+             ('assistant', $5, $6, $2, $7, $8, $9)
+           RETURNING *`,
+          [
+            prompt, source, activeSymbol, activeTf,
+            finalText.slice(0, 2000), finalSpeech.slice(0, 2400),
+            targetSymbol, targetTf,
+            encodeActionsMeta(resolved.actionLabels, resolved.citations),
+          ],
+        );
+        userMessage = inserted[0] ? serializeRow(inserted[0]) : null;
+        assistantMessage = inserted[1] ? serializeRow(inserted[1]) : null;
       } catch {
         // Keep responding even if history persistence fails
       }
@@ -515,7 +508,7 @@ export async function POST(req: Request) {
 
 export async function DELETE() {
   try {
-    await db.delete(voiceMessages);
+    await queryRows(`DELETE FROM voice_messages`);
     return NextResponse.json({ ok: true });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Failed to clear voice log." }, { status: 500 });
